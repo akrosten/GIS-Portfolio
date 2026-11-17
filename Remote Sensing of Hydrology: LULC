@@ -51,103 +51,13 @@ var finalImage2016 = sentinelImage2016.addBands([ndvi2016, ndwi2016, nbr2016]);
 var predictionBands = ['B2', 'B3', 'B4', 'B8', 'B11', 'B12', 'NDVI', 'NDWI', 'NBR'];
 
 // 6. Training 
-var trainingFeatures = ee.FeatureCollection([Built, Grassland, Water, Shrubland, Forest, SparseForestandOrchard, Snow
-]).flatten();
 
-var classifierTraining = finalImage2016.select(predictionBands)
-  .sampleRegions({
-    collection: trainingFeatures,
-    properties: ['class'],
-    scale: 30
-  });
+// Training Variables Below
+// Collapse in GEE using side arrows to view the scrip more cleanly
 
-// 7. Random Forest Classifier 
-var RFclassifier = ee.Classifier.smileRandomForest(100).train({
-  features: classifierTraining,
-  classProperty: 'class',
-  inputProperties: predictionBands
-});
-
-//////////////////////////////////////////////////////////////////////////////////////////////////
-//////////////EDIT HERE FOR EACH IMAGE!///////////////////////////////////////////////////////////
-//////////////////////////////////////////////////////////////////////////////////////////////////
-
-// 8. Load Sentinel-2 Harmonized for given test year  
-var sentinelImage_testyear = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED')
-  .filterBounds(aoi)
-  .filterDate('2021-10-29', '2021-12-5') // DATES! doing end of Oct 
-  // through early Dec gets me the most images, and ensures I 
-  // don't have anything too cloudy left in  
-  .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 5))
-  .map(maskClouds)
-  .median()
-  .clip(aoi);
-
-var ndvi_testyear = sentinelImage_testyear.normalizedDifference(['B8', 'B4']).rename('NDVI');
-var ndwi_testyear = sentinelImage_testyear.normalizedDifference(['B3', 'B11']).rename('NDWI');
-var nbr_testyear = sentinelImage_testyear.normalizedDifference(['B8', 'B12']).rename('NBR'); 
-var finalImage_testyear = sentinelImage_testyear.addBands([ndvi_testyear, ndwi_testyear, nbr_testyear]);
-
-// 9. Classified Images
-var RFclassified2016 = finalImage2016.select(predictionBands).classify(RFclassifier);
-var RFclassified_testyear = finalImage_testyear.select(predictionBands).classify(RFclassifier);
-
-
-//////////////////////////////////////////////////////////////////////////////////////////////////
-//////////////////////////////////////////////////////////////////////////////////////////////////
-
-// 10. Visualization
-Map.centerObject(aoi, 10);
-
-Map.addLayer(finalImage2016, {bands:['B4', 'B3', 'B2'], min:0, max: 3000}, 'Sentinel True Color 2016');
-Map.addLayer(finalImage_testyear, {bands:['B4', 'B3', 'B2'], min:0, max: 3000}, 'Sentinel True Color 2021');
-
-var classVis = {
-  min: 0, 
-  max: 6, 
-  palette: ['#525252', // Urban and Built 
-  '#ffca45', // Grassland
-  '#2139c9', // Water
-  '#8fa65e', // Shrubland
-  '#2a7d0c', // Forest
-  '#89bc00', // Sparse Forest and Orchards
-  '#FFFFFF', // Snow
-  ]
-};
-
-Map.addLayer(RFclassified2016, classVis, 'LULC Classification 2016');
-Map.addLayer(RFclassified_testyear, classVis, 'LULC Classification 2021');
-
-// Map.addLayer(finalImage2018, {bands:['B12', 'B8', 'B4'], min:0, max: 4000}, 'Smoke-Piercing View');
-// Google gemini came up with this when I told it the model was struggling to 
-// classify smoke. It isn't part of our final output at all but it is helpful to 
-// see, to understand where the fire burned 
-
-// 11. Export
-Export.image.toDrive({
-  image: RFclassified_testyear.toInt16(), // make sure to update!
-  description: 'CampFire_LULC_2021', // make sure to update! 
-  folder: 'RSH Final Project Rasters',
-  fileNamePrefix: 'campfire_lulc_Fall2021_Created02242026', // make sure to update!
-  region: aoi,
-  scale: 30,
-  crs: 'EPSG:26910', // Updated to California UTM Zone 10N
-  maxPixels: 1e13
-});
-
-//////////////////////////////////////////////////////////////////////////////////////////////////
-//////////////////////////////////////////////////////////////////////////////////////////////////
-//////////////////////////////////////////////////////////////////////////////////////////////////
-/////////////////////////////Training Variables Below/////////////////////////////
-//////////////////////////////////////////////////////////////////////////////////////////////////
-//////////////////////////////////////////////////////////////////////////////////////////////////
-//////////////////////////////////////////////////////////////////////////////////////////////////
-
-/*
- var Built = 
+  var Built = 
     /* color: #525252 */
     /* shown: false */
-/*
     ee.FeatureCollection(
         [ee.Feature(
             ee.Geometry.Point([-121.84572708629443, 39.765626515779516]),
@@ -514,13 +424,12 @@ Export.image.toDrive({
             {
               "class": 0,
               "system:index": "60"
-            })]),
+            })
+            ]);
 
-    Grassland = 
+  var Grassland = 
     /* color: #ffca45 */
     /* shown: false */
-  
-  /*
     ee.FeatureCollection(
         [ee.Feature(
             ee.Geometry.Point([-121.85652831223402, 39.82463049694738]),
@@ -887,12 +796,14 @@ Export.image.toDrive({
             {
               "class": 1,
               "system:index": "60"
-            })]),
-    Water = 
+            })
+            ]);
+
+  var Water = 
     /* color: #2139c9 */
     /* shown: false */
     
-    /*
+    
     ee.FeatureCollection(
         [ee.Feature(
             ee.Geometry.Point([-121.77859858745182, 39.76760262860722]),
@@ -1259,12 +1170,13 @@ Export.image.toDrive({
             {
               "class": 2,
               "system:index": "60"
-            })]),
-    Shrubland = 
+            })
+            ]);
+            
+  var Shrubland = 
     /* color: #8fa65e */
     /* shown: false */
     
-    /*
     ee.FeatureCollection(
         [ee.Feature(
             ee.Geometry.Point([-121.69569442179119, 39.845297837252666]),
@@ -1631,12 +1543,13 @@ Export.image.toDrive({
             {
               "class": 3,
               "system:index": "60"
-            })]),
-    Forest = 
+            })
+            ]);
+            
+  var Forest = 
     /* color: #2a7d0c */
     /* shown: false */
     
-    /*
     ee.FeatureCollection(
         [ee.Feature(
             ee.Geometry.Point([-121.63304738815931, 39.937599769796655]),
@@ -2003,12 +1916,12 @@ Export.image.toDrive({
             {
               "class": 4,
               "system:index": "60"
-            })]),
-    SparseForestandOrchard = 
+            })
+            ]);
+
+  var SparseForestandOrchard = 
     /* color: #89bc00 */
     /* shown: false */
-    
-    /*
     ee.FeatureCollection(
         [ee.Feature(
             ee.Geometry.Point([-121.9393913869369, 39.777441094196526]),
@@ -2375,12 +2288,12 @@ Export.image.toDrive({
             {
               "class": 5,
               "system:index": "60"
-            })]),
-    Snow = 
+            })
+            ]);
+            
+  var Snow = 
     /* color: #ffffff */
     /* shown: false */
-    
-    /*
     ee.FeatureCollection(
         [ee.Feature(
             ee.Geometry.Point([-121.55069635622405, 39.98264025842372]),
@@ -2748,5 +2661,95 @@ Export.image.toDrive({
               "class": 6,
               "system:index": "60"
             })]); 
+            
+var trainingFeatures = ee.FeatureCollection([Built, Grassland, Water, Shrubland, Forest, SparseForestandOrchard, Snow
+]).flatten();
+// 0 = Built
+// 1 = Grassland
+// 2 = Water
+// 3 = Shrubland
+// 4 = Forest
+// 5 = SparseForestandOrchard
+// 6 = Snow
 
-*/
+
+var classifierTraining = finalImage2016.select(predictionBands)
+  .sampleRegions({
+    collection: trainingFeatures,
+    properties: ['class'],
+    scale: 30
+  });
+
+// 7. Random Forest Classifier 
+var RFclassifier = ee.Classifier.smileRandomForest(100).train({
+  features: classifierTraining,
+  classProperty: 'class',
+  inputProperties: predictionBands
+});
+
+//////////////////////////////////////////////////////////////////////////////////////////////////
+//////////////EDIT HERE FOR EACH IMAGE!///////////////////////////////////////////////////////////
+//////////////////////////////////////////////////////////////////////////////////////////////////
+
+// 8. Load Sentinel-2 Harmonized for given test year  
+var sentinelImage_testyear = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED')
+  .filterBounds(aoi)
+  .filterDate('2021-10-29', '2021-12-5') // DATES! doing end of Oct 
+  // through early Dec gets me the most images, and ensures I 
+  // don't have anything too cloudy left in  
+  .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 5))
+  .map(maskClouds)
+  .median()
+  .clip(aoi);
+
+var ndvi_testyear = sentinelImage_testyear.normalizedDifference(['B8', 'B4']).rename('NDVI');
+var ndwi_testyear = sentinelImage_testyear.normalizedDifference(['B3', 'B11']).rename('NDWI');
+var nbr_testyear = sentinelImage_testyear.normalizedDifference(['B8', 'B12']).rename('NBR'); 
+var finalImage_testyear = sentinelImage_testyear.addBands([ndvi_testyear, ndwi_testyear, nbr_testyear]);
+
+// 9. Classified Images
+var RFclassified2016 = finalImage2016.select(predictionBands).classify(RFclassifier);
+var RFclassified_testyear = finalImage_testyear.select(predictionBands).classify(RFclassifier);
+
+
+//////////////////////////////////////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////////////////////////////////////////////////////
+
+// 10. Visualization
+Map.centerObject(aoi, 10);
+
+Map.addLayer(finalImage2016, {bands:['B4', 'B3', 'B2'], min:0, max: 3000}, 'Sentinel True Color 2016');
+Map.addLayer(finalImage_testyear, {bands:['B4', 'B3', 'B2'], min:0, max: 3000}, 'Sentinel True Color 2021');
+
+var classVis = {
+  min: 0, 
+  max: 6, 
+  palette: ['#525252', // Urban and Built 
+  '#ffca45', // Grassland
+  '#2139c9', // Water
+  '#8fa65e', // Shrubland
+  '#2a7d0c', // Forest
+  '#89bc00', // Sparse Forest and Orchards
+  '#FFFFFF', // Snow
+  ]
+};
+
+Map.addLayer(RFclassified2016, classVis, 'LULC Classification 2016');
+Map.addLayer(RFclassified_testyear, classVis, 'LULC Classification 2021');
+
+// Map.addLayer(finalImage2018, {bands:['B12', 'B8', 'B4'], min:0, max: 4000}, 'Smoke-Piercing View');
+// Google gemini came up with this when I told it the model was struggling to 
+// classify smoke. It isn't part of our final output at all but it is helpful to 
+// see, to understand where the fire burned 
+
+// 11. Export
+Export.image.toDrive({
+  image: RFclassified_testyear.toInt16(), // make sure to update!
+  description: 'CampFire_LULC_2021', // make sure to update! 
+  folder: 'RSH Final Project Rasters',
+  fileNamePrefix: 'campfire_lulc_Fall2021_Created02242026', // make sure to update!
+  region: aoi,
+  scale: 30,
+  crs: 'EPSG:26910', // Updated to California UTM Zone 10N
+  maxPixels: 1e13
+});
