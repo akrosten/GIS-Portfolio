@@ -1,0 +1,135 @@
+import pandas as pd
+import rasterio
+import numpy as np
+import os
+import glob
+import matplotlib.pyplot as plt
+from rasterio.plot import show
+
+####################################################################################################
+# LOADING IN THE DATA
+
+#Setting Paths
+
+tiff_folder_path = '/Users/anastazjakrostenko/Desktop/Remote Sensing of Hydrology/Pset 0/robinett remote_sensing_of_hydrology master hw0-ASO_SWE_TB'
+csv_path = '/Users/anastazjakrostenko/Desktop/Remote Sensing of Hydrology/Pset 0/Dan_Meadows_SWE.csv'
+
+#Loading the CSV
+
+df = pd.read_csv(csv_path)
+print(df.head()) #use this to check if the data loaded correctly
+
+#Loading the TIFFS
+
+search_path = os.path.join(tiff_folder_path, "*.tif")
+tiff_files = glob.glob(search_path)
+print(f"\nFound {len(tiff_files)} TIFF files.") #seeing how many TIFFS, as a check
+
+####################################################################################################
+# FINDING THE RIGHT DATA WITHIN THE DATASETS
+
+df['Date'] = pd.to_datetime(df['Date'])
+target_date = '4/9/2015'
+
+# FINDING SWE MAP FROM ASO
+# using the exact filename, could adjust to use glob or os to search for it
+
+with rasterio.open('/Users/anastazjakrostenko/Desktop/Remote Sensing of Hydrology/Pset 0/robinett remote_sensing_of_hydrology master hw0-ASO_SWE_TB/TB20150409_swe.tif') as src:
+    swe_map = src.read(1)
+    # Realistic range: replace negative 'no-data' values with NaN
+    swe_map = np.where(swe_map < 0, np.nan, swe_map)
+
+# FINDING SNOTEL DATA
+dan_meadows_row = df[df['Date'] == target_date]
+dan_meadows_lon = -119.257
+dan_meadows_lat = 37.897
+
+####################################################################################################
+# CREATING THE MAP
+
+from rasterio.warp import transform
+from matplotlib.figure import Figure
+
+x_coords, y_coords = transform('EPSG:4326', src.crs, [dan_meadows_lon], [dan_meadows_lat])
+dan_x = x_coords[0]
+dan_y = y_coords[0]
+
+fig, ax = plt.subplots(figsize=(10, 10))
+
+ax.set_title("ASO SWE Map: April 9, 2015", fontsize=18, loc='left')
+
+image_handle = show(swe_map, transform=src.transform, ax=ax, cmap='Blues')
+
+cax = fig.add_axes([0.92, 0.2, 0.02, 0.6]) # [left, bottom, width, height]
+
+ax.scatter(dan_x, dan_y, color='red', marker='*', s=400, edgecolors='black', label='Dan Meadows', zorder=5)
+
+ax.set_xlim(src.bounds.left, src.bounds.right)
+
+ax.set_ylim(src.bounds.bottom, src.bounds.top)
+
+im = ax.get_images()[0]
+plt.colorbar(im, ax=ax, label='SWE (m)', shrink=0.8)
+ax.annotate('N', xy=(0.95, 0.95), xytext=(0.95, 0.88),
+            arrowprops=dict(facecolor='black', width=3, headwidth=10),
+            ha='center', va='center', fontsize=20, xycoords='axes fraction')
+ax.legend()
+plt.show()
+
+####################################################################################################
+#FETCHING DATA FOR THE TIME SERIES
+
+# In Situ SWE
+# data is in inches
+dates_in_situ = df['Date']
+in_situ_data = df['Snow Water Equivalent (in) Start of Day Values'] * 0.0254 #convert to m
+
+# Extracting Airborne SWE from tiffs
+dates_airborne = []
+airborne_data = []
+
+for tiff in tiff_files:
+
+    filename = os.path.basename(tiff)
+    #filenames are formatted as TBYYYYMMDD_swe.tif
+    year = filename[2:6]
+    month = filename[6:8]
+    day = filename[8:10]
+
+    date_airborne = month + '/' + day + '/' + year
+
+    #dates_airborne.append(date_airborne)
+    #do the airborne data here
+
+    with rasterio.open(tiff) as src_loop:
+        coord = [(dan_x, dan_y)]
+        val = list(src_loop.sample(coord))[0][0]
+        if val >= 0:
+            airborne_data.append(val)
+            dates_airborne.append(pd.to_datetime(date_airborne))
+
+# turning airborne data into a dataframe, so that I can sort it
+# and avoid a spaghetti plot, while keeping each date locked to its SWE data
+
+aso_df = pd.DataFrame({
+    'Date': dates_airborne,
+    'SWE': airborne_data})
+aso_df = aso_df.sort_values('Date')
+
+####################################################################################################
+#Plotting the Data
+
+fig2, ax2 = plt.subplots(figsize=(12, 6))
+
+ax2.plot(dates_in_situ, in_situ_data,
+            label='In-Situ (SNOTEL)', color='black', linewidth=1.5, alpha=0.7)
+
+ax2.plot(aso_df['Date'], aso_df['SWE'],
+            label='Airborne (ASO)', color='red', linewidth=1.5, alpha=0.7)
+
+ax2.set_title("Snow Water Equivalent")
+ax2.set_ylabel("SWE (m)")
+ax2.set_xlabel("Date")
+ax2.legend()
+
+plt.show() 
