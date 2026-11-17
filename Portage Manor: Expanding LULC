@@ -10,7 +10,16 @@ function maskClouds(image) {
 // Standard Sentinel-2 Band Selection to Avoid Processing Errors
 var selectedBands = ['B2', 'B3', 'B4', 'B8', 'B11']; // Blue, Green, Red, NIR, SWIR
 
-
+// Load in AOI using GEE geometry
+var aoi = 
+    /* color: #98ff00 */
+    /* shown: false */
+    ee.Geometry.Polygon(
+        [[[-86.26072423150993, 41.73047682223577],
+          [-86.29402653863883, 41.73002844204808],
+          [-86.29368321588493, 41.708310284421295],
+          [-86.25875012567496, 41.70850251269511]]]);
+          
 // Load Sentinel-2 Collection and Apply Cloud Mask
 var sentinelImage = ee.ImageCollection('COPERNICUS/S2_SR')
   .filterBounds(aoi)
