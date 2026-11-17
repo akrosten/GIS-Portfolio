@@ -10,6 +10,27 @@ function maskClouds(image) {
 // Standard Sentinel-2 Band Selection to Avoid Processing Errors
 var selectedBands = ['B2', 'B3', 'B4', 'B8', 'B11']; // Blue, Green, Red, NIR, SWIR
 
+// Load AOI using GEE geometry
+var aoi = 
+    /* color: #d63000 */
+    /* shown: false */
+    ee.Geometry.Polygon(
+        [[[-86.28584810358818, 41.722088911279286],
+          [-86.28230758768852, 41.71621091247687],
+          [-86.28185697657402, 41.71573039834105],
+          [-86.28153511149223, 41.71542607086358],
+          [-86.2811703310662, 41.715522174433204],
+          [-86.28050514323051, 41.71590658727466],
+          [-86.2798184977227, 41.715874552958994],
+          [-86.27865978342827, 41.71600269012575],
+          [-86.2767929659539, 41.71590658727466],
+          [-86.27475448710258, 41.71621091247687],
+          [-86.27269455057915, 41.71611480993708],
+          [-86.27009817225273, 41.716435151177464],
+          [-86.26990505320366, 41.71664337212751],
+          [-86.26981922251518, 41.71728404774259],
+          [-86.27016254526909, 41.71914197090965],
+          [-86.27069898707207, 41.72224906720999]]]);
 
 // Load Sentinel-2 Collection and Apply Cloud Mask
 var sentinelImage = ee.ImageCollection('COPERNICUS/S2_SR')
@@ -30,7 +51,7 @@ var dataSource = ee.Algorithms.If(sentinelBands.gt(0), 'Sentinel-2', 'Planet NIC
 // Choose Sentinel-2 (10m resolution) if Available, Otherwise Use Planet NICFI (5m)
 //var finalImage = ee.Algorithms.If(sentinelBands.gt(0), sentinelImage, planetImage);
 
-
+var PortageManorProperty = aoi
 // Select Bands for Display (Ensure Correct Band Names)
 var imageToShow = ee.Image(sentinelImage).select(['B4', 'B3', 'B2']); // True Color
 // Display Image
@@ -130,4 +151,3 @@ Export.table.toDrive({
   description: 'PortageManorProperty',
   fileFormat: 'SHP'
 });
-
